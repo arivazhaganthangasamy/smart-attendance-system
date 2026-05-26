@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ExamGuard — Analytics Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,wght@0,300;0,500;0,700;1,300&display=swap" rel="stylesheet"/>
+<style>
+  /* ─── RESET & BASE ─────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #111318;
+    --surface2:  #181c24;
+    --border:    rgba(255,255,255,0.07);
+    --accent:    #00e5a0;
+    --accent2:   #0070f3;
+    --danger:    #ff3b5c;
+    --warning:   #f59e0b;
+    --text:      #e8eaf0;
+    --muted:     #5a6074;
+    --mono:      'Space Mono', monospace;
+    --sans:      'DM Sans', sans-serif;
+  }
+
+  html { font-size: 16px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── TOPBAR ────────────────────────────────────── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    height: 58px;
+    background: rgba(10,12,16,0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    color: var(--text);
+  }
+
+  .logo-dot {
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 10px var(--accent); }
+    50%       { opacity: 0.4; box-shadow: 0 0 4px var(--accent); }
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .nav-link {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+  }
+
+  .nav-link:hover { color: var(--text); border-color: var(--border); background: var(--surface); }
+  .nav-link.active { color: var(--accent); border-color: rgba(0,229,160,0.25); background: rgba(0,229,160,0.07); }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .clock {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .refresh-btn {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .refresh-btn:hover { color: var(--accent); border-color: rgba(0,229,160,0.3); }
+
+  /* ─── LAYOUT ────────────────────────────────────── */
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 1.5rem 2rem 3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  /* ─── PAGE HEADER ───────────────────────────────── */
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.5rem;
+  }
+
+  .page-title {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .page-sub {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .session-info {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  .session-info span {
+    color: var(--accent);
+  }
+
+  /* ─── STAT CARDS ────────────────────────────────── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1rem;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-accent, var(--accent));
+    opacity: 0.7;
+  }
+
+  .stat-card:nth-child(2) { --card-accent: var(--accent2); }
+  .stat-card:nth-child(3) { --card-accent: var(--danger); }
+  .stat-card:nth-child(4) { --card-accent: var(--warning); }
+  .stat-card:nth-child(5) { --card-accent: #a78bfa; }
+
+  .stat-label {
+    font-size: 0.7rem;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+    transition: color 0.3s;
+  }
+
+  .stat-card:nth-child(1) .stat-value { color: var(--accent); }
+  .stat-card:nth-child(3) .stat-value { color: var(--danger); }
+
+  .stat-delta {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* ─── CHARTS ROW ────────────────────────────────── */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: blink 1.4s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.2; }
+  }
+
+  .panel-body { padding: 1.25rem; }
+
+  /* ─── TIMELINE CHART ────────────────────────────── */
+  .chart-wrap {
+    position: relative;
+    height: 180px;
+  }
+
+  canvas#timelineChart {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* ─── DONUT CHART ───────────────────────────────── */
+  .donut-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .donut-canvas-wrap {
+    position: relative;
+    width: 140px; height: 140px;
+  }
+
+  .donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .donut-pct {
+    font-family: var(--mono);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .donut-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+  }
+
+  .legend-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-val {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text);
+  }
+
+  /* ─── BOTTOM ROW ────────────────────────────────── */
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  /* ─── ALERT LOG TABLE ───────────────────────────── */
+  .alert-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .alert-table th {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-align: left;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .alert-table td {
+    font-size: 0.8rem;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+
+  .alert-table tr:last-child td { border-bottom: none; }
+
+  .alert-table tbody tr:hover td { color: var(--accent); }
+
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid;
+  }
+
+  .badge-danger { color: var(--danger); border-color: rgba(255,59,92,0.3); background: rgba(255,59,92,0.07); }
+  .badge-success { color: var(--accent); border-color: rgba(0,229,160,0.3); background: rgba(0,229,160,0.07); }
+
+  /* ─── STUDENT PRESENCE TABLE ────────────────────── */
+  .presence-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .presence-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    font-size: 0.82rem;
+  }
+
+  .presence-item.present { border-color: var(--accent); background: rgba(0,229,160,0.05); }
+
+  .presence-avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    color: var(--muted);
+    flex-shrink: 0;
+    text-transform: uppercase;
+  }
+
+  .presence-item.present .presence-avatar {
+    background: rgba(0,229,160,0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .presence-name { flex: 1; }
+
+  .presence-bar-wrap {
+    width: 60px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .presence-bar {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent);
+    transition: width 0.5s;
+  }
+
+  /* ─── BAR CHART (detection timeline bars) ───────── */
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 80px;
+    padding-bottom: 4px;
+  }
+
+  .bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+
+  .bar {
+    width: 100%;
+    border-radius: 3px 3px 0 0;
+    min-height: 2px;
+    transition: height 0.5s;
+  }
+
+  .bar-known { background: var(--accent); opacity: 0.8; }
+  .bar-unknown { background: var(--danger); opacity: 0.8; }
+
+  .bar-tick {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* ─── EMPTY STATE ───────────────────────────────── */
+  .empty-state {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 2rem 0;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ─── EVIDENCE GRID ─────────────────────────────── */
+  .evidence-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .evidence-thumb {
+    aspect-ratio: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .evidence-thumb:hover { border-color: var(--danger); }
+  .evidence-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* ─── RESPONSIVE ────────────────────────────────── */
+  @media (max-width: 1100px) {
+    .stats-row { grid-template-columns: repeat(3, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+    .bottom-row { grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (max-width: 700px) {
+    .container { padding: 1rem; }
+    .stats-row { grid-template-columns: repeat(2,1fr); }
+    .bottom-row { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── TOPBAR ─────────────────────────────────────── -->
+<header class="topbar">
+  <a href="/" class="logo">
+    <div class="logo-dot"></div>
+    EXAMGUARD
+  </a>
+  <nav class="nav-links">
+    <a href="/" class="nav-link">Live Monitor</a>
+    <a href="/dashboard" class="nav-link active">Analytics</a>
+    <a href="/about" class="nav-link">About</a>
+  </nav>
+  <div class="topbar-right">
+    <button class="refresh-btn" onclick="refreshAll()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+      Refresh
+    </button>
+    <span class="clock" id="clock">--:--:--</span>
+  </div>
+</header>
+
+<!-- ── MAIN ───────────────────────────────────────── -->
+<main class="container">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <div class="page-title">Session Analytics</div>
+      <div class="page-sub">Live data from the active monitoring session</div>
+    </div>
+    <div class="session-info">
+      Session: <span id="sessionStart">--:--:--</span><br/>
+      Last updated: <span id="lastUpdated">--</span>
+    </div>
+  </div>
+
+  <!-- STAT CARDS -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="stat-label">Registered Students</span>
+      <span class="stat-value" id="sStudents">0</span>
+      <span class="stat-delta">Total in database</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Verified Faces</span>
+      <span class="stat-value" id="sVerified">0</span>
+      <span class="stat-delta">Successful ID checks</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Intrusions</span>
+      <span class="stat-value" id="sUnknown">0</span>
+      <span class="stat-delta">Unknown detections</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Alert Events</span>
+      <span class="stat-value" id="sAlerts">0</span>
+      <span class="stat-delta">Evidence saved</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Accuracy Rate</span>
+      <span class="stat-value" id="sAccuracy">--%</span>
+      <span class="stat-delta">Verified / total detections</span>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="charts-row">
+    <!-- Timeline Line Chart -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="dot"></span>
+          Detection Activity — Last 60s
+        </div>
+        <span style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">Auto-updates every 2s</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap">
+          <canvas id="timelineChart"></canvas>
+        </div>
+        <!-- Bar mini-chart legend -->
+        <div style="display:flex;gap:1.25rem;margin-top:0.75rem;">
+          <div style="display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:0.65rem;color:var(--muted);">
+            <div style="width:10px;height:10px;border-radius:2px;background:var(--accent);opacity:0.8;"></div>
+            Verified
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:0.65rem;color:var(--muted);">
+            <div style="width:10px;height:10px;border-radius:2px;background:var(--danger);opacity:0.8;"></div>
+            Unknown
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Donut Chart -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Verification Ratio</div>
+      </div>
+      <div class="donut-wrap">
+        <div class="donut-canvas-wrap">
+          <canvas id="donutChart" width="140" height="140"></canvas>
+          <div class="donut-center">
+            <div class="donut-pct" id="donutPct">--%</div>
+            <div class="donut-label">Verified</div>
+          </div>
+        </div>
+        <div class="donut-legend">
+          <div class="legend-item">
+            <div class="legend-left">
+              <div class="legend-dot" style="background:var(--accent);"></div>
+              Verified Faces
+            </div>
+            <div class="legend-val" id="legendVerified">0</div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-left">
+              <div class="legend-dot" style="background:var(--danger);"></div>
+              Unknown Faces
+            </div>
+            <div class="legend-val" id="legendUnknown">0</div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-left">
+              <div class="legend-dot" style="background:var(--muted);"></div>
+              Not Detected
+            </div>
+            <div class="legend-val" id="legendAway">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-row">
+
+    <!-- Alert Log -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="dot" style="background:var(--danger);"></span>
+          Intrusion Alert Log
+        </div>
+        <span style="font-family:var(--mono);font-size:0.7rem;color:var(--danger);" id="alertCount2">0</span>
+      </div>
+      <div class="panel-body">
+        <table class="alert-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Evidence</th>
+            </tr>
+          </thead>
+          <tbody id="alertTableBody">
+            <tr><td colspan="3" class="empty-state" style="padding:2rem 0;">No alerts recorded</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Student Presence -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Student Presence</div>
+        <span style="font-family:var(--mono);font-size:0.7rem;color:var(--muted);" id="presentCount">0 / 0 present</span>
+      </div>
+      <div class="panel-body">
+        <div class="presence-list" id="presenceList">
+          <div class="empty-state">No students registered</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Evidence Gallery -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="dot" style="background:var(--warning);"></span>
+          Evidence Gallery
+        </div>
+        <span style="font-family:var(--mono);font-size:0.7rem;color:var(--muted);" id="evidenceCount">0 photos</span>
+      </div>
+      <div class="panel-body">
+        <div class="evidence-grid" id="evidenceGrid">
+          <!-- Placeholders -->
+          <div class="evidence-thumb">No evidence captured</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<script>
+// ── Clock ─────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-IN', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Timeline data ──────────────────────────────────
+const MAX_POINTS = 30;
+let timelineVerified = new Array(MAX_POINTS).fill(0);
+let timelineUnknown  = new Array(MAX_POINTS).fill(0);
+let timelineLabels   = new Array(MAX_POINTS).fill('');
+let prevVerified = 0, prevUnknown = 0;
+
+// ── Canvas drawing ─────────────────────────────────
+const tlCanvas = document.getElementById('timelineChart');
+const tlCtx = tlCanvas.getContext('2d');
+
+function drawTimeline() {
+  const W = tlCanvas.offsetWidth;
+  const H = tlCanvas.offsetHeight;
+  tlCanvas.width  = W;
+  tlCanvas.height = H;
+
+  const maxVal = Math.max(...timelineVerified, ...timelineUnknown, 1);
+  const padT = 10, padB = 20, padL = 8, padR = 8;
+  const chartH = H - padT - padB;
+  const chartW = W - padL - padR;
+  const step = chartW / (MAX_POINTS - 1);
+
+  tlCtx.clearRect(0, 0, W, H);
+
+  // Grid lines
+  [0.25, 0.5, 0.75, 1].forEach(f => {
+    const y = padT + chartH * (1 - f);
+    tlCtx.beginPath();
+    tlCtx.moveTo(padL, y);
+    tlCtx.lineTo(W - padR, y);
+    tlCtx.strokeStyle = 'rgba(255,255,255,0.05)';
+    tlCtx.lineWidth = 1;
+    tlCtx.stroke();
+  });
+
+  // Draw verified line + fill
+  function drawLine(data, color, fillColor) {
+    if (data.every(v => v === 0)) return;
+    tlCtx.beginPath();
+    data.forEach((v, i) => {
+      const x = padL + i * step;
+      const y = padT + chartH * (1 - v / maxVal);
+      i === 0 ? tlCtx.moveTo(x, y) : tlCtx.lineTo(x, y);
+    });
+    // Fill
+    const lastX = padL + (MAX_POINTS - 1) * step;
+    tlCtx.lineTo(lastX, H - padB);
+    tlCtx.lineTo(padL, H - padB);
+    tlCtx.closePath();
+    tlCtx.fillStyle = fillColor;
+    tlCtx.fill();
+
+    // Stroke
+    tlCtx.beginPath();
+    data.forEach((v, i) => {
+      const x = padL + i * step;
+      const y = padT + chartH * (1 - v / maxVal);
+      i === 0 ? tlCtx.moveTo(x, y) : tlCtx.lineTo(x, y);
+    });
+    tlCtx.strokeStyle = color;
+    tlCtx.lineWidth = 1.5;
+    tlCtx.lineJoin = 'round';
+    tlCtx.stroke();
+  }
+
+  drawLine(timelineVerified, '#00e5a0', 'rgba(0,229,160,0.08)');
+  drawLine(timelineUnknown,  '#ff3b5c', 'rgba(255,59,92,0.08)');
+}
+
+// ── Donut Chart ────────────────────────────────────
+const donutCanvas = document.getElementById('donutChart');
+const donutCtx = donutCanvas.getContext('2d');
+
+function drawDonut(verified, unknown, away) {
+  const total = verified + unknown + away;
+  const cx = 70, cy = 70, r = 52, inner = 36;
+  donutCtx.clearRect(0, 0, 140, 140);
+
+  const segments = total === 0
+    ? [{ val: 1, color: '#1e2230' }]
+    : [
+        { val: verified, color: '#00e5a0' },
+        { val: unknown,  color: '#ff3b5c' },
+        { val: away,     color: '#2a2f3d' },
+      ].filter(s => s.val > 0);
+
+  let angle = -Math.PI / 2;
+  segments.forEach(seg => {
+    const sweep = (seg.val / total) * Math.PI * 2;
+    donutCtx.beginPath();
+    donutCtx.arc(cx, cy, r, angle, angle + sweep);
+    donutCtx.arc(cx, cy, inner, angle + sweep, angle, true);
+    donutCtx.closePath();
+    donutCtx.fillStyle = seg.color;
+    donutCtx.fill();
+    angle += sweep;
+  });
+
+  const pct = total === 0 ? '--' : Math.round((verified / total) * 100) + '%';
+  document.getElementById('donutPct').textContent = pct;
+}
+
+// ── Fetch & render ─────────────────────────────────
+let students = [];
+let currentFaces = [];
+
+async function fetchStudents() {
+  try {
+    const res = await fetch('/api/students');
+    const d = await res.json();
+    students = d.students || [];
+    document.getElementById('sStudents').textContent = students.length;
+  } catch {}
+}
+
+async function fetchStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const d = await res.json();
+
+    const verified = d.verified_count ?? 0;
+    const unknown  = d.unknown_count  ?? 0;
+    const alerts   = d.alerts         || [];
+    currentFaces   = d.current_faces  || [];
+
+    // Stat cards
+    document.getElementById('sVerified').textContent = verified;
+    document.getElementById('sUnknown').textContent  = unknown;
+    document.getElementById('sAlerts').textContent   = alerts.length;
+
+    const total = verified + unknown;
+    const pct   = total === 0 ? '--' : Math.round((verified / total) * 100) + '%';
+    document.getElementById('sAccuracy').textContent = pct;
+
+    if (d.start_time) document.getElementById('sessionStart').textContent = d.start_time;
+    document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString('en-IN', { hour12: false });
+
+    // Timeline push
+    const now = new Date().toLocaleTimeString('en-IN', { hour12: false, second: '2-digit' });
+    timelineVerified.push(verified - prevVerified > 0 ? verified - prevVerified : 0);
+    timelineUnknown.push(unknown - prevUnknown > 0 ? unknown - prevUnknown : 0);
+    timelineLabels.push(now);
+    if (timelineVerified.length > MAX_POINTS) {
+      timelineVerified.shift(); timelineUnknown.shift(); timelineLabels.shift();
+    }
+    prevVerified = verified; prevUnknown = unknown;
+    drawTimeline();
+
+    // Donut
+    const away = Math.max(0, students.length - currentFaces.filter(f => f !== 'Unknown').length);
+    drawDonut(verified, unknown, away);
+    document.getElementById('legendVerified').textContent = verified;
+    document.getElementById('legendUnknown').textContent  = unknown;
+    document.getElementById('legendAway').textContent     = away;
+
+    // Alert table
+    document.getElementById('alertCount2').textContent = alerts.length;
+    const tbody = document.getElementById('alertTableBody');
+    if (alerts.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" class="empty-state" style="padding:1.5rem 0;">No alerts recorded</td></tr>';
+    } else {
+      tbody.innerHTML = alerts.slice(0, 10).map(a => `
+        <tr>
+          <td style="font-family:var(--mono);font-size:0.75rem;color:var(--danger);">${a.time}</td>
+          <td><span class="badge badge-danger">Intrusion</span></td>
+          <td style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">
+            ${a.image ? a.image.split('/').pop().substring(0,18) + '…' : 'saved'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Evidence gallery
+    document.getElementById('evidenceCount').textContent = alerts.length + ' photo' + (alerts.length !== 1 ? 's' : '');
+    const grid = document.getElementById('evidenceGrid');
+    if (alerts.length === 0) {
+      grid.innerHTML = '<div class="evidence-thumb" style="grid-column:1/-1;">No evidence captured</div>';
+    } else {
+      grid.innerHTML = alerts.slice(0, 6).map(a => `
+        <div class="evidence-thumb" title="${a.time}">
+          <img src="/${a.image}" alt="Evidence" onerror="this.style.display='none';this.parentElement.textContent='${a.time}'"/>
+        </div>
+      `).join('');
+    }
+
+    // Presence list
+    renderPresence();
+  } catch {}
+}
+
+function renderPresence() {
+  const list = document.getElementById('presenceList');
+  if (students.length === 0) {
+    list.innerHTML = '<div class="empty-state">No students registered</div>';
+    document.getElementById('presentCount').textContent = '0 / 0 present';
+    return;
+  }
+
+  let presentCount = 0;
+  list.innerHTML = students.map(s => {
+    const present = currentFaces.includes(s);
+    if (present) presentCount++;
+    const initials = s.substring(0, 2).toUpperCase();
+    const barW = present ? 100 : 0;
+    return `
+      <div class="presence-item ${present ? 'present' : ''}">
+        <div class="presence-avatar">${initials}</div>
+        <span class="presence-name">${s}</span>
+        <div class="presence-bar-wrap">
+          <div class="presence-bar" style="width:${barW}%"></div>
+        </div>
+        <span style="font-family:var(--mono);font-size:0.62rem;color:${present ? 'var(--accent)' : 'var(--muted)'};">${present ? 'IN' : 'OUT'}</span>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('presentCount').textContent = `${presentCount} / ${students.length} present`;
+}
+
+function refreshAll() {
+  fetchStudents().then(fetchStats);
+}
+
+// ── Handle resize ──────────────────────────────────
+window.addEventListener('resize', drawTimeline);
+
+// ── Init ───────────────────────────────────────────
+fetchStudents();
+fetchStats();
+setInterval(fetchStats, 2000);
+
+// Initial empty donut
+drawDonut(0, 0, 0);
+</script>
+</body>
+</html>

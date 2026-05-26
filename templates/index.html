@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ExamGuard — Proctoring Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,wght@0,300;0,500;0,700;1,300&display=swap" rel="stylesheet"/>
+<style>
+  /* ─── RESET & BASE ─────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #111318;
+    --surface2:  #181c24;
+    --border:    rgba(255,255,255,0.07);
+    --accent:    #00e5a0;
+    --accent2:   #0070f3;
+    --danger:    #ff3b5c;
+    --warning:   #f59e0b;
+    --text:      #e8eaf0;
+    --muted:     #5a6074;
+    --mono:      'Space Mono', monospace;
+    --sans:      'DM Sans', sans-serif;
+  }
+
+  html { font-size: 16px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── GRID BACKGROUND ──────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── TOPBAR ────────────────────────────────────── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    height: 58px;
+    background: rgba(10,12,16,0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .logo-dot {
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 10px var(--accent); }
+    50%       { opacity: 0.4; box-shadow: 0 0 4px var(--accent); }
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .status-badge {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: all 0.3s;
+  }
+
+  .status-badge.live {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,160,0.08);
+    box-shadow: 0 0 12px rgba(0,229,160,0.15);
+  }
+
+  .clock {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  /* ─── LAYOUT ────────────────────────────────────── */
+  .container {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    grid-template-rows: auto 1fr;
+    gap: 1.25rem;
+    padding: 1.5rem 2rem 2rem;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* ─── STAT CARDS ────────────────────────────────── */
+  .stats-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-accent, var(--accent));
+    opacity: 0.7;
+  }
+
+  .stat-card:nth-child(2) { --card-accent: var(--accent2); }
+  .stat-card:nth-child(3) { --card-accent: var(--danger); }
+  .stat-card:nth-child(4) { --card-accent: var(--warning); }
+
+  .stat-label {
+    font-size: 0.7rem;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+    transition: color 0.3s;
+  }
+
+  .stat-card:nth-child(1) .stat-value { color: var(--accent); }
+  .stat-card:nth-child(3) .stat-value { color: var(--danger); }
+
+  /* ─── VIDEO PANEL ───────────────────────────────── */
+  .video-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title span.dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--danger);
+    animation: blink 1.2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.2; }
+  }
+
+  .video-wrapper {
+    flex: 1;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 400px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #videoFeed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+
+  .video-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+  }
+
+  .video-placeholder svg {
+    opacity: 0.3;
+  }
+
+  .video-placeholder p {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* Corner scan lines */
+  .video-wrapper::before,
+  .video-wrapper::after {
+    content: '';
+    position: absolute;
+    width: 28px; height: 28px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s;
+    z-index: 10;
+  }
+  .video-wrapper.active::before,
+  .video-wrapper.active::after { opacity: 1; }
+  .video-wrapper::before {
+    top: 12px; left: 12px;
+    border-top: 2px solid var(--accent);
+    border-left: 2px solid var(--accent);
+  }
+  .video-wrapper::after {
+    bottom: 12px; right: 12px;
+    border-bottom: 2px solid var(--accent);
+    border-right: 2px solid var(--accent);
+  }
+
+  /* Scan line animation */
+  .scan-line {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 9;
+  }
+
+  .video-wrapper.active .scan-line {
+    opacity: 0.4;
+    animation: scan 3s linear infinite;
+  }
+
+  @keyframes scan {
+    0%   { top: 0%; }
+    100% { top: 100%; }
+  }
+
+  /* ─── CONTROLS ──────────────────────────────────── */
+  .controls {
+    padding: 1rem 1.25rem;
+    display: flex;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+
+  .btn-start {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-start:hover { background: #00ffb2; transform: translateY(-1px); }
+  .btn-start:active { transform: translateY(0); }
+  .btn-start:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+  .btn-stop {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+  }
+  .btn-stop:hover { background: rgba(255,59,92,0.1); }
+  .btn-stop:disabled { opacity: 0.2; cursor: not-allowed; }
+
+  /* ─── SIDEBAR ───────────────────────────────────── */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .panel-body { padding: 1rem 1.25rem; }
+
+  /* ─── ALERT FEED ────────────────────────────────── */
+  .alert-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    background: rgba(255,59,92,0.06);
+    border: 1px solid rgba(255,59,92,0.15);
+    border-radius: 8px;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(10px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .alert-time {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--danger);
+    white-space: nowrap;
+    padding-top: 1px;
+  }
+
+  .alert-msg {
+    font-size: 0.78rem;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .alert-empty {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 1.5rem 0;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ─── STUDENT REGISTER ──────────────────────────── */
+  .upload-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  input[type="text"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+
+  .file-drop {
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+  }
+
+  .file-drop:hover {
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.03);
+  }
+
+  .file-drop input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .file-drop p {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .file-drop .file-name {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    margin-top: 4px;
+  }
+
+  .btn-register {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 700;
+  }
+
+  .btn-register:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* ─── STUDENT LIST ──────────────────────────────── */
+  .student-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .student-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    font-size: 0.82rem;
+    transition: border-color 0.2s;
+  }
+
+  .student-item.present {
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.05);
+  }
+
+  .student-avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    flex-shrink: 0;
+    text-transform: uppercase;
+  }
+
+  .student-item.present .student-avatar {
+    background: rgba(0,229,160,0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .student-name { flex: 1; color: var(--text); }
+
+  .student-status {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .student-item.present .student-status { color: var(--accent); }
+
+  /* ─── TOAST ─────────────────────────────────────── */
+  #toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 0.85rem;
+    color: var(--text);
+    z-index: 999;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+    pointer-events: none;
+    max-width: 280px;
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  #toast.success { border-color: var(--accent); color: var(--accent); }
+  #toast.error   { border-color: var(--danger); color: var(--danger); }
+
+  /* ─── RESPONSIVE ────────────────────────────────── */
+  @media (max-width: 900px) {
+    .container {
+      grid-template-columns: 1fr;
+      padding: 1rem;
+    }
+    .stats-row { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── TOPBAR ─────────────────────────────────────── -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    EXAMGUARD
+  </div>
+  <nav style="display:flex;gap:.25rem;">
+    <a href="/" style="font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);text-decoration:none;padding:6px 14px;border-radius:6px;border:1px solid rgba(0,229,160,.25);background:rgba(0,229,160,.07);">Live Monitor</a>
+    <a href="/dashboard" style="font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);text-decoration:none;padding:6px 14px;border-radius:6px;border:1px solid transparent;">Analytics</a>
+    <a href="/about" style="font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);text-decoration:none;padding:6px 14px;border-radius:6px;border:1px solid transparent;">About</a>
+  </nav>
+  <div class="topbar-right">
+    <span class="status-badge" id="statusBadge">OFFLINE</span>
+    <span class="clock" id="clock">--:--:--</span>
+  </div>
+</header>
+
+<!-- ── MAIN LAYOUT ────────────────────────────────── -->
+<main class="container">
+
+  <!-- STATS ROW -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="stat-label">Students Loaded</span>
+      <span class="stat-value" id="statStudents">{{ student_count }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Verified Faces</span>
+      <span class="stat-value" id="statVerified">0</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Intrusions</span>
+      <span class="stat-value" id="statUnknown">0</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Session Start</span>
+      <span class="stat-value" id="statStart" style="font-size:1rem;padding-top:4px">--:--</span>
+    </div>
+  </div>
+
+  <!-- VIDEO PANEL -->
+  <div class="video-panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="dot"></span>
+        Live Camera Feed
+      </div>
+      <div style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)" id="faceCount">
+        0 face(s) detected
+      </div>
+    </div>
+
+    <div class="video-wrapper" id="videoWrapper">
+      <div class="scan-line"></div>
+      <div class="video-placeholder" id="placeholder">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+          <path d="M3 7c0-1.1.9-2 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
+        </svg>
+        <p>Camera offline — press Start</p>
+      </div>
+      <img id="videoFeed" src="" alt="Live feed"/>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-start" id="btnStart" onclick="startMonitoring()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Start Monitoring
+      </button>
+      <button class="btn btn-stop" id="btnStop" onclick="stopMonitoring()" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>
+        Stop
+      </button>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <!-- Alert Feed -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="dot"></span>
+          Intrusion Alerts
+        </div>
+        <span style="font-family:var(--mono);font-size:0.7rem;color:var(--danger)" id="alertCount">0</span>
+      </div>
+      <div class="panel-body">
+        <div class="alert-feed" id="alertFeed">
+          <div class="alert-empty">No alerts yet</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Student Register -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Register Student</div>
+      </div>
+      <div class="panel-body">
+        <div class="upload-form">
+          <div class="input-group">
+            <label>Student Name / Roll No.</label>
+            <input type="text" id="studentName" placeholder="e.g. CS2024_001"/>
+          </div>
+          <div class="input-group">
+            <label>Photo</label>
+            <div class="file-drop" id="fileDrop">
+              <input type="file" id="studentPhoto" accept="image/*" onchange="onFileChange(event)"/>
+              <p>Click or drag to upload</p>
+              <div class="file-name" id="fileName"></div>
+            </div>
+          </div>
+          <button class="btn-register" onclick="registerStudent()">Register Student</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Registered Students -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Registered Students</div>
+        <span style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)" id="regCount">0</span>
+      </div>
+      <div class="panel-body">
+        <div class="student-list" id="studentList">
+          <div class="alert-empty">No students registered</div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ── Clock ──────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById("clock").textContent =
+    now.toLocaleTimeString("en-IN", { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── State ──────────────────────────────────────────────
+let isRunning = false;
+let pollTimer = null;
+
+// ── Toast ──────────────────────────────────────────────
+function showToast(msg, type = "") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = `show ${type}`;
+  setTimeout(() => t.className = "", 2800);
+}
+
+// ── File picker ────────────────────────────────────────
+function onFileChange(e) {
+  const file = e.target.files[0];
+  document.getElementById("fileName").textContent = file ? file.name : "";
+}
+
+// ── Start ──────────────────────────────────────────────
+async function startMonitoring() {
+  try {
+    const res = await fetch("/api/start", { method: "POST" });
+    const data = await res.json();
+
+    if (data.status === "started" || data.status === "already_running") {
+      isRunning = true;
+      document.getElementById("videoFeed").src = "/video_feed";
+      document.getElementById("videoFeed").style.display = "block";
+      document.getElementById("placeholder").style.display = "none";
+      document.getElementById("videoWrapper").classList.add("active");
+      document.getElementById("statusBadge").textContent = "LIVE";
+      document.getElementById("statusBadge").classList.add("live");
+      document.getElementById("btnStart").disabled = true;
+      document.getElementById("btnStop").disabled = false;
+      startPolling();
+      showToast("Monitoring started — " + (data.students_loaded || 0) + " students loaded", "success");
+    } else {
+      showToast("Error: " + (data.message || "Camera unavailable"), "error");
+    }
+  } catch {
+    showToast("Could not reach server", "error");
+  }
+}
+
+// ── Stop ───────────────────────────────────────────────
+async function stopMonitoring() {
+  await fetch("/api/stop", { method: "POST" });
+  isRunning = false;
+  stopPolling();
+  document.getElementById("videoFeed").src = "";
+  document.getElementById("videoFeed").style.display = "none";
+  document.getElementById("placeholder").style.display = "flex";
+  document.getElementById("videoWrapper").classList.remove("active");
+  document.getElementById("statusBadge").textContent = "OFFLINE";
+  document.getElementById("statusBadge").classList.remove("live");
+  document.getElementById("btnStart").disabled = false;
+  document.getElementById("btnStop").disabled = true;
+  showToast("Monitoring stopped");
+}
+
+// ── Stats polling ──────────────────────────────────────
+function startPolling() {
+  pollTimer = setInterval(fetchStats, 2000);
+  fetchStats();
+  fetchStudents();
+}
+
+function stopPolling() {
+  clearInterval(pollTimer);
+}
+
+async function fetchStats() {
+  try {
+    const res = await fetch("/api/stats");
+    const d = await res.json();
+
+    document.getElementById("statVerified").textContent = d.verified_count ?? 0;
+    document.getElementById("statUnknown").textContent = d.unknown_count ?? 0;
+
+    if (d.start_time) document.getElementById("statStart").textContent = d.start_time;
+
+    // Current faces
+    const faces = d.current_faces || [];
+    document.getElementById("faceCount").textContent =
+      faces.length + " face(s) detected";
+
+    // Alerts
+    const feed = document.getElementById("alertFeed");
+    document.getElementById("alertCount").textContent = (d.alerts || []).length;
+
+    if (d.alerts && d.alerts.length > 0) {
+      feed.innerHTML = d.alerts.map(a => `
+        <div class="alert-item">
+          <span class="alert-time">${a.time}</span>
+          <span class="alert-msg">Unknown person detected. Evidence saved.</span>
+        </div>
+      `).join("");
+    } else {
+      feed.innerHTML = '<div class="alert-empty">No alerts yet</div>';
+    }
+
+    // Update student presence
+    updateStudentPresence(faces);
+  } catch { /* ignore */ }
+}
+
+// ── Student list ───────────────────────────────────────
+let registeredStudents = [];
+
+async function fetchStudents() {
+  try {
+    const res = await fetch("/api/students");
+    const d = await res.json();
+    registeredStudents = d.students || [];
+    renderStudentList([]);
+    document.getElementById("statStudents").textContent = registeredStudents.length;
+    document.getElementById("regCount").textContent = registeredStudents.length;
+  } catch { /* ignore */ }
+}
+
+function updateStudentPresence(presentFaces) {
+  renderStudentList(presentFaces);
+}
+
+function renderStudentList(presentFaces) {
+  const list = document.getElementById("studentList");
+
+  if (registeredStudents.length === 0) {
+    list.innerHTML = '<div class="alert-empty">No students registered</div>';
+    return;
+  }
+
+  list.innerHTML = registeredStudents.map(s => {
+    const present = presentFaces.includes(s);
+    const initials = s.substring(0, 2).toUpperCase();
+    return `
+      <div class="student-item ${present ? 'present' : ''}">
+        <div class="student-avatar">${initials}</div>
+        <span class="student-name">${s}</span>
+        <span class="student-status">${present ? 'Present' : 'Away'}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+// ── Register student ───────────────────────────────────
+async function registerStudent() {
+  const name = document.getElementById("studentName").value.trim();
+  const fileInput = document.getElementById("studentPhoto");
+
+  if (!name) { showToast("Enter a student name", "error"); return; }
+  if (!fileInput.files[0]) { showToast("Select a photo", "error"); return; }
+
+  const form = new FormData();
+  form.append("name", name);
+  form.append("image", fileInput.files[0]);
+
+  try {
+    const res = await fetch("/api/upload_student", { method: "POST", body: form });
+    const d = await res.json();
+
+    if (d.status === "success") {
+      showToast("Student registered: " + d.name, "success");
+      document.getElementById("studentName").value = "";
+      fileInput.value = "";
+      document.getElementById("fileName").textContent = "";
+      await fetchStudents();
+    } else {
+      showToast("Error: " + (d.message || "Registration failed"), "error");
+    }
+  } catch {
+    showToast("Upload failed", "error");
+  }
+}
+
+// ── Init ───────────────────────────────────────────────
+fetchStudents();
+</script>
+</body>
+</html>
